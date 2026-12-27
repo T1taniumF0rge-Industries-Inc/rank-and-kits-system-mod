@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "rankkits",
+  "version": "${version}",
+  "name": "Rank & Kits System",
+  "description": "Server-side top-three qualification ranks, custom nameplate tags and admin-managed reward kits.",
+  "authors": ["T1taniumF0rge"],
+  "contact": {
+    "sources": "https://github.com/T1taniumF0rge-Industries-Inc/rank-and-kits-system-mod"
+  },
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["com.titanium.rankkits.RankKitsMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
