@@ -28,10 +28,26 @@ jobs:
         with:
           gradle-version: '9.2.1'
 
+      - name: Validate mod metadata
+        run: python -m json.tool src/main/resources/fabric.mod.json > /dev/null
+
       - name: Build remapped mod JAR and sources JAR
-        run: gradle --no-daemon clean build
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon clean build --stacktrace --info 2>&1 | tee build-output.log
+
+      - name: Upload build log for diagnosis
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.sha }}
+          path: build-output.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload JAR artifacts (not committed to Git)
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: rank-and-kits-system-${{ github.sha }}
