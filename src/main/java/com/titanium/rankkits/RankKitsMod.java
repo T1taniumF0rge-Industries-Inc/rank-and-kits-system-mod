@@ -22,9 +22,12 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
@@ -161,7 +164,7 @@ public final class RankKitsMod implements ModInitializer {
     private static void registerRankCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("ranks");
 
-        root.then(Commands.literal("reset").requires(source -> source.hasPermission(2)).executes(context -> {
+        root.then(Commands.literal("reset").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2)))).executes(context -> {
             Map<UUID, Long> previousOrders = new HashMap<>();
             Map<UUID, Set<UUID>> previousVictims = new HashMap<>();
             for (Map.Entry<UUID, PlayerData> entry : PLAYERS.entrySet()) {
@@ -188,7 +191,7 @@ public final class RankKitsMod implements ModInitializer {
             return 1;
         }));
 
-        root.then(Commands.literal("threshold").requires(source -> source.hasPermission(2))
+        root.then(Commands.literal("threshold").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("unique_kills", IntegerArgumentType.integer(1, 1000)).executes(context -> {
                     if (hasSeasonProgress()) {
                         return fail(context.getSource(), "A season is already in progress. Run /ranks reset before changing the threshold.");
@@ -206,7 +209,7 @@ public final class RankKitsMod implements ModInitializer {
                 })));
 
         var tag = Commands.literal("tag");
-        tag.then(Commands.literal("set").requires(source -> source.hasPermission(2))
+        tag.then(Commands.literal("set").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("text", StringArgumentType.greedyString()).executes(context -> {
                             ServerPlayer target = EntityArgument.getPlayer(context, "player");
@@ -217,7 +220,7 @@ public final class RankKitsMod implements ModInitializer {
                             context.getSource().sendSuccess(() -> Component.literal("Updated player tag for " + target.getGameProfile().name() + ".").withStyle(ChatFormatting.GREEN), true);
                             return 1;
                         }))));
-        tag.then(Commands.literal("clear").requires(source -> source.hasPermission(2))
+        tag.then(Commands.literal("clear").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("player", EntityArgument.player()).executes(context -> {
                     ServerPlayer target = EntityArgument.getPlayer(context, "player");
                     getData(target).tag = "";
@@ -226,7 +229,7 @@ public final class RankKitsMod implements ModInitializer {
                     context.getSource().sendSuccess(() -> Component.literal("Player tag cleared.").withStyle(ChatFormatting.GREEN), true);
                     return 1;
                 })));
-        tag.then(Commands.literal("color").requires(source -> source.hasPermission(2))
+        tag.then(Commands.literal("color").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("color", StringArgumentType.word()).executes(context -> {
                             ServerPlayer target = EntityArgument.getPlayer(context, "player");
@@ -241,7 +244,7 @@ public final class RankKitsMod implements ModInitializer {
         root.then(tag);
 
         var team = Commands.literal("team");
-        team.then(Commands.literal("set").requires(source -> source.hasPermission(2))
+        team.then(Commands.literal("set").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("text", StringArgumentType.greedyString()).executes(context -> {
                             ServerPlayer target = EntityArgument.getPlayer(context, "player");
@@ -251,7 +254,7 @@ public final class RankKitsMod implements ModInitializer {
                             context.getSource().sendSuccess(() -> Component.literal("Updated team tag for " + target.getGameProfile().name() + ".").withStyle(ChatFormatting.GREEN), true);
                             return 1;
                         }))));
-        team.then(Commands.literal("clear").requires(source -> source.hasPermission(2))
+        team.then(Commands.literal("clear").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("player", EntityArgument.player()).executes(context -> {
                     ServerPlayer target = EntityArgument.getPlayer(context, "player");
                     getData(target).team = "";
@@ -260,7 +263,7 @@ public final class RankKitsMod implements ModInitializer {
                     context.getSource().sendSuccess(() -> Component.literal("Team tag cleared.").withStyle(ChatFormatting.GREEN), true);
                     return 1;
                 })));
-        team.then(Commands.literal("color").requires(source -> source.hasPermission(2))
+        team.then(Commands.literal("color").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("color", StringArgumentType.word()).executes(context -> {
                             ServerPlayer target = EntityArgument.getPlayer(context, "player");
@@ -274,7 +277,7 @@ public final class RankKitsMod implements ModInitializer {
                         }))));
         root.then(team);
 
-        root.then(Commands.literal("rankcolor").requires(source -> source.hasPermission(2))
+        root.then(Commands.literal("rankcolor").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("rank", IntegerArgumentType.integer(1, 3))
                         .then(Commands.argument("color", StringArgumentType.word()).executes(context -> {
                             int rank = IntegerArgumentType.getInteger(context, "rank");
@@ -330,7 +333,7 @@ public final class RankKitsMod implements ModInitializer {
             return 1;
         }));
 
-        root.then(Commands.literal("reload").requires(source -> source.hasPermission(2)).executes(context -> {
+        root.then(Commands.literal("reload").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2)))).executes(context -> {
             int previousThreshold = qualificationKills;
             loadConfig();
             if (qualificationKills != previousThreshold && hasSeasonProgress()) {
@@ -365,7 +368,7 @@ public final class RankKitsMod implements ModInitializer {
             return 1;
         }));
 
-        root.then(Commands.literal("adminpanel").requires(source -> source.hasPermission(2)).executes(context -> {
+        root.then(Commands.literal("adminpanel").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2)))).executes(context -> {
             context.getSource().sendSuccess(() -> Component.literal("✦ RANK & KITS ADMIN ✦").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
             context.getSource().sendSuccess(() -> Component.literal("Hold a filled shulker box and run /kits set <1|2|3>.").withStyle(ChatFormatting.YELLOW), false);
             context.getSource().sendSuccess(() -> Component.literal("/kits clear <1|2|3>  ·  /kits cooldown <hours>").withStyle(ChatFormatting.YELLOW), false);
@@ -374,7 +377,7 @@ public final class RankKitsMod implements ModInitializer {
             return 1;
         }));
 
-        root.then(Commands.literal("set").requires(source -> source.hasPermission(2))
+        root.then(Commands.literal("set").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("rank", IntegerArgumentType.integer(1, 3)).executes(context -> {
                     ServerPlayer player = context.getSource().getPlayerOrException();
                     int rank = IntegerArgumentType.getInteger(context, "rank");
@@ -414,7 +417,7 @@ public final class RankKitsMod implements ModInitializer {
                     return 1;
                 })));
 
-        root.then(Commands.literal("clear").requires(source -> source.hasPermission(2))
+        root.then(Commands.literal("clear").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("rank", IntegerArgumentType.integer(1, 3)).executes(context -> {
                     int rank = IntegerArgumentType.getInteger(context, "rank");
                     JsonArray previousKit = KITS.remove(rank);
@@ -426,7 +429,7 @@ public final class RankKitsMod implements ModInitializer {
                     return 1;
                 })));
 
-        root.then(Commands.literal("cooldown").requires(source -> source.hasPermission(2))
+        root.then(Commands.literal("cooldown").requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(2))))
                 .then(Commands.argument("hours", IntegerArgumentType.integer(1, 720)).executes(context -> {
                     int previousCooldown = cooldownHours;
                     cooldownHours = IntegerArgumentType.getInteger(context, "hours");
@@ -485,7 +488,7 @@ public final class RankKitsMod implements ModInitializer {
     /** Allow basic supplies and ordinary protection; never accept combat-weapon items. */
     private static boolean isAllowedRewardItem(ItemStack stack) {
         if (stack.isEmpty()) return true;
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (id == null || !"minecraft".equals(id.getNamespace())) return false;
         String path = id.getPath();
 
@@ -580,7 +583,7 @@ public final class RankKitsMod implements ModInitializer {
         PlayerTeam team = scoreboard.getPlayerTeam(teamName);
         if (team == null) team = scoreboard.addPlayerTeam(teamName);
 
-        Component prefix = Component.empty();
+        MutableComponent prefix = Component.empty();
         if (!data.team.isBlank()) {
             prefix = prefix.append(Component.literal("{" + data.team + "} ")
                     .withStyle(colorOf(data.teamColor), ChatFormatting.BOLD));
