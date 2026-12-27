@@ -268,7 +268,7 @@ public final class RankKitsMod implements ModInitializer {
                         }))));
 
         root.then(Commands.literal("leaderboard").executes(context -> {
-            List> ranked = qualifiedPlayers();
+            List<Map.Entry<UUID, PlayerData>> ranked = qualifiedPlayers();
             context.getSource().sendSuccess(() -> Component.literal("✦ SEASON TOP THREE ✦").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
             if (ranked.isEmpty()) {
                 context.getSource().sendSuccess(() -> Component.literal(
@@ -460,15 +460,15 @@ public final class RankKitsMod implements ModInitializer {
     }
 
     private static int rankOf(UUID uuid) {
-        List> qualified = qualifiedPlayers();
+        List<Map.Entry<UUID, PlayerData>> qualified = qualifiedPlayers();
         for (int i = 0; i < Math.min(3, qualified.size()); i++) {
             if (qualified.get(i).getKey().equals(uuid)) return i + 1;
         }
         return 0;
     }
 
-    private static List> qualifiedPlayers() {
-        List> result = new ArrayList<>();
+    private static List<Map.Entry<UUID, PlayerData>> qualifiedPlayers() {
+        List<Map.Entry<UUID, PlayerData>> result = new ArrayList<>();
         for (Map.Entry<UUID, PlayerData> entry : PLAYERS.entrySet()) {
             if (entry.getValue().qualificationOrder > 0L) result.add(entry);
         }
