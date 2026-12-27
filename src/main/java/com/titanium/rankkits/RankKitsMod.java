@@ -20,11 +20,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
@@ -57,7 +55,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Server-only ranks, player/team prefixes, and non-combat reward kits.
+ * Server-only ranks, player/team prefixes, and reward kits.
  * All mutable state is accessed from the Minecraft server thread.
  */
 public final class RankKitsMod implements ModInitializer {
@@ -74,31 +72,6 @@ public final class RankKitsMod implements ModInitializer {
     private static int cooldownHours = 48;
     private static long nextQualificationOrder = 1L;
     private static final String[] RANK_COLORS = {"GOLD", "AQUA", "LIGHT_PURPLE"};
-
-    /* Explicit vanilla-only allowlist for ordinary food, building and utility supplies. */
-    private static final Set<String> FOOD_ITEMS = Set.of(
-            "apple", "bread", "carrot", "potato", "baked_potato", "cooked_beef",
-            "cooked_porkchop", "cooked_chicken", "cooked_mutton", "cooked_rabbit",
-            "cooked_cod", "cooked_salmon", "cookie", "pumpkin_pie", "melon_slice",
-            "sweet_berries", "glow_berries", "dried_kelp", "beetroot_soup",
-            "mushroom_stew", "rabbit_stew"
-    );
-    private static final Set<String> SUPPLY_ITEMS = Set.of(
-            "stone", "cobblestone", "dirt", "coarse_dirt", "rooted_dirt", "grass_block",
-            "sand", "red_sand", "gravel", "glass", "glass_pane", "bricks", "stone_bricks",
-            "moss_block", "moss_carpet", "crafting_table", "furnace", "chest", "barrel",
-            "bookshelf", "chiseled_bookshelf", "torch", "soul_torch", "lantern",
-            "soul_lantern", "ladder", "scaffolding", "paper", "book", "compass", "clock",
-            "map", "empty_map", "bucket", "water_bucket"
-    );
-    private static final Set<String> BASIC_ARMOR_ITEMS = Set.of(
-            "leather_helmet", "leather_chestplate", "leather_leggings", "leather_boots",
-            "chainmail_helmet", "chainmail_chestplate", "chainmail_leggings", "chainmail_boots",
-            "iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots",
-            "golden_helmet", "golden_chestplate", "golden_leggings", "golden_boots",
-            "diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots",
-            "turtle_helmet"
-    );
 
     @Override
     public void onInitialize() {
@@ -295,7 +268,7 @@ public final class RankKitsMod implements ModInitializer {
                         }))));
 
         root.then(Commands.literal("leaderboard").executes(context -> {
-            List<Map.Entry<UUID, PlayerData>> ranked = qualifiedPlayers();
+            List> ranked = qualifiedPlayers();
             context.getSource().sendSuccess(() -> Component.literal("✦ SEASON TOP THREE ✦").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
             if (ranked.isEmpty()) {
                 context.getSource().sendSuccess(() -> Component.literal(
@@ -373,7 +346,7 @@ public final class RankKitsMod implements ModInitializer {
             context.getSource().sendSuccess(() -> Component.literal("Hold a filled shulker box and run /kits set <1|2|3>.").withStyle(ChatFormatting.YELLOW), false);
             context.getSource().sendSuccess(() -> Component.literal("/kits clear <1|2|3>  ·  /kits cooldown <hours>").withStyle(ChatFormatting.YELLOW), false);
             context.getSource().sendSuccess(() -> Component.literal("/kits status  ·  /kits claim  ·  /ranks leaderboard  ·  /ranks reset").withStyle(ChatFormatting.GRAY), false);
-            context.getSource().sendSuccess(() -> Component.literal("Only approved non-combat vanilla supplies are accepted. Kits are saved as item stacks and delivered individually.").withStyle(ChatFormatting.DARK_GRAY), false);
+            context.getSource().sendSuccess(() -> Component.literal("All item stacks are accepted. Kits are saved as item stacks and delivered individually.").withStyle(ChatFormatting.DARK_GRAY), false);
             return 1;
         }));
 
@@ -388,15 +361,10 @@ public final class RankKitsMod implements ModInitializer {
 
                     ItemContainerContents contents = held.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
                     List<ItemStack> accepted = new ArrayList<>();
-                    int rejected = 0;
                     for (ItemStack item : contents.nonEmptyItems()) {
-                        if (isAllowedRewardItem(item)) accepted.add(item.copy());
-                        else rejected++;
+                        if (!item.isEmpty()) accepted.add(item.copy());
                     }
-                    if (rejected > 0) {
-                        return fail(context.getSource(), "That shulker contains " + rejected + " unsupported item stack(s). Only approved non-combat vanilla supplies can be saved.");
-                    }
-                    if (accepted.isEmpty()) return fail(context.getSource(), "The shulker is empty. Add approved food, building or utility supplies first.");
+                    if (accepted.isEmpty()) return fail(context.getSource(), "The shulker is empty. Add items first.");
 
                     RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, player.registryAccess());
                     JsonArray encodedKit = new JsonArray();
@@ -460,8 +428,8 @@ public final class RankKitsMod implements ModInitializer {
         List<ItemStack> decoded = new ArrayList<>();
         for (JsonElement element : encodedKit) {
             ItemStack item = ItemStack.CODEC.parse(ops, element).result().orElse(ItemStack.EMPTY);
-            if (item.isEmpty() || !isAllowedRewardItem(item)) {
-                return fail(source, "The saved reward kit contains an invalid or unsupported item. Ask an operator to configure it again.");
+            if (item.isEmpty()) {
+                return fail(source, "The saved reward kit contains an invalid or unreadable item. Ask an operator to configure it again.");
             }
             decoded.add(item);
         }
@@ -485,62 +453,6 @@ public final class RankKitsMod implements ModInitializer {
         return 1;
     }
 
-    /** Allow basic supplies and ordinary protection; never accept combat-weapon items. */
-    private static boolean isAllowedRewardItem(ItemStack stack) {
-        if (stack.isEmpty()) return true;
-        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (id == null || !"minecraft".equals(id.getNamespace())) return false;
-        String path = id.getPath();
-
-        boolean armor = BASIC_ARMOR_ITEMS.contains(path);
-        boolean allowed = armor || FOOD_ITEMS.contains(path) || SUPPLY_ITEMS.contains(path) || isBuildingMaterial(path);
-        if (!allowed) return false;
-
-        // Armor is deliberately limited to named basic vanilla pieces above.
-        // The rejected components exclude weapon behavior, ranged projectiles, shields and containers.
-        if (stack.has(DataComponents.WEAPON)
-                || stack.has(DataComponents.PIERCING_WEAPON)
-                || stack.has(DataComponents.KINETIC_WEAPON)
-                || stack.has(DataComponents.ATTACK_RANGE)
-                || stack.has(DataComponents.BLOCKS_ATTACKS)
-                || stack.has(DataComponents.CONTAINER)
-                || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.CHARGED_PROJECTILES)
-                || stack.has(DataComponents.FIREWORKS)
-                || stack.has(DataComponents.FIREWORK_EXPLOSION)
-                || stack.has(DataComponents.POTION_CONTENTS)
-                || stack.hasNonDefault(DataComponents.ENCHANTMENTS)
-                || stack.hasNonDefault(DataComponents.STORED_ENCHANTMENTS)
-                || stack.has(DataComponents.UNBREAKABLE)) return false;
-
-        // Only approved armor may carry the default vanilla equipment/armor components.
-        return armor
-                ? !stack.hasNonDefault(DataComponents.ATTRIBUTE_MODIFIERS)
-                    && !stack.hasNonDefault(DataComponents.EQUIPPABLE)
-                : !stack.has(DataComponents.ATTRIBUTE_MODIFIERS) && !stack.has(DataComponents.EQUIPPABLE);
-    }
-
-    private static boolean isBuildingMaterial(String path) {
-        return path.endsWith("_planks")
-                || path.endsWith("_wool")
-                || path.endsWith("_terracotta")
-                || path.endsWith("_concrete")
-                || path.endsWith("_concrete_powder")
-                || path.endsWith("_glass")
-                || path.endsWith("_glass_pane")
-                || path.endsWith("_carpet")
-                || path.endsWith("_log")
-                || path.endsWith("_wood")
-                || path.endsWith("_leaves")
-                || path.endsWith("_sapling")
-                || path.endsWith("_stairs")
-                || path.endsWith("_slab")
-                || path.endsWith("_fence")
-                || path.endsWith("_fence_gate")
-                || path.endsWith("_door")
-                || path.endsWith("_trapdoor");
-    }
-
     private static PlayerData getData(ServerPlayer player) {
         PlayerData data = PLAYERS.computeIfAbsent(player.getUUID(), id -> new PlayerData());
         data.lastKnownName = player.getGameProfile().name();
@@ -548,15 +460,15 @@ public final class RankKitsMod implements ModInitializer {
     }
 
     private static int rankOf(UUID uuid) {
-        List<Map.Entry<UUID, PlayerData>> qualified = qualifiedPlayers();
+        List> qualified = qualifiedPlayers();
         for (int i = 0; i < Math.min(3, qualified.size()); i++) {
             if (qualified.get(i).getKey().equals(uuid)) return i + 1;
         }
         return 0;
     }
 
-    private static List<Map.Entry<UUID, PlayerData>> qualifiedPlayers() {
-        List<Map.Entry<UUID, PlayerData>> result = new ArrayList<>();
+    private static List> qualifiedPlayers() {
+        List> result = new ArrayList<>();
         for (Map.Entry<UUID, PlayerData> entry : PLAYERS.entrySet()) {
             if (entry.getValue().qualificationOrder > 0L) result.add(entry);
         }
